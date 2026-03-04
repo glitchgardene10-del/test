@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+        th { background: #eee; }
+        input[type="number"] { width: 50px; text-align: center; }
+        .controls { margin-bottom: 10px; }
+        .res { margin-top: 15px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        月薪：<input type="number" id="sal" value="36000">
+        <button onclick="calc()">計算</button>
+    </div>
+    <table id="tbl"></table>
+    <div id="res" class="res"></div>
+
+    <script>
+        const m = [
+            [0, 0, 0, 0, 0, 0, 1],
+            [2, 3, 4, 5, 6, 7, 8],
+            [9, 10, 11, 12, 13, 14, 15],
+            [16, 17, 18, 19, 20, 21, 22],
+            [23, 24, 25, 26, 27, 28, 0]
+        ];
+
+        function init() {
+            let html = '<tr><th>週次</th><th>一</th><th>二</th><th>三</th><th>四</th><th>五</th><th>六</th><th>日</th></tr>';
+            m.forEach((w, wi) => {
+                html += `<tr><td>第 ${wi + 1} 週</td>`;
+                w.forEach(d => {
+                    if (d === 0) {
+                        html += `<td>-</td>`;
+                    } else {
+                        let isSun = new Date(2026, 1, d).getDay() === 0;
+                        html += `
+                            <td>
+                                ${d}<br>
+                                <input type="number" id="h_${d}" value="8"><br>
+                                <label><input type="checkbox" id="n_${d}">國</label>
+                                <label><input type="radio" name="o_${wi}" value="${d}" onchange="z(${d})" ${isSun ? 'checked' : ''}>例</label>
+                            </td>`;
+                    }
+                });
+                html += `</tr>`;
+            });
+            document.getElementById('tbl').innerHTML = html;
+        }
+
+        function z(d) {
+            document.getElementById('h_' + d).value = 0;
+        }
+
+        function calc() {
+            let s = parseFloat(document.getElementById('sal').value);
+            let hr = s / 240;
+            let tR = 0, tN = 0, tO = 0;
+
+            m.forEach((w, wi) => {
+                let offEl = document.querySelector(`input[name="o_${wi}"]:checked`);
+                let offD = offEl ? parseInt(offEl.value) : -1;
+                let c = [];
+
+                w.forEach(d => {
+                    if (d === 0) return;
+                    let h = parseFloat(document.getElementById('h_' + d).value) || 0;
+                    let isN = document.getElementById('n_' + d).checked;
+
+                    if (d === offD) {
+                        return;
+                    } else if (isN) {
+                        if (h > 0) {
+                            tN += 8 * hr;
+                            if (h > 8) tN += (h - 8) * hr * 2;
+                        }
+                    } else {
+                        c.push({ d: d, h: h });
+                    }
+                });
+
+                if (c.length > 0) {
+                    c.sort((a, b) => a.h - b.h);
+                    let rest = c[0];
+                    let norm = c.slice(1);
+
+                    let rh = rest.h;
+                    if (rh > 0) {
+                        if (rh <= 2) tR += rh * hr * (4/3);
+                        else if (rh <= 8) tR += (2 * hr * (4/3)) + ((rh - 2) * hr * (5/3));
+                        else tR += (2 * hr * (4/3)) + (6 * hr * (5/3)) + ((rh - 8) * hr * (8/3));
+                    }
+
+                    norm.forEach(n => {
+                        if (n.h > 8) {
+                            let ext = n.h - 8;
+                            if (ext <= 2) tO += ext * hr * (4/3);
+                            else tO += (2 * hr * (4/3)) + ((ext - 2) * hr * (5/3));
+                        }
+                    });
+                }
+            });
+
+            document.getElementById('res').innerHTML = `
+                平日延長工時加班費 (大於8小時)：${Math.round(tO)}<br>
+                休息日加班費：${Math.round(tR)}<br>
+                國定假日加發：${Math.round(tN)}<br>
+                總計實領：${Math.round(s + tO + tR + tN)}
+            `;
+        }
+
+        init();
+        // 初始化時將預設勾選的例假日設為0
+        m.forEach((w, wi) => {
+            let offEl = document.querySelector(`input[name="o_${wi}"]:checked`);
+            if(offEl) z(offEl.value);
+        });
+    </script>
+</body>
+</html>
